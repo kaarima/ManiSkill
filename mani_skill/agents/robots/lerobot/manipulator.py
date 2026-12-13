@@ -2,6 +2,8 @@
 Code based on https://github.com/huggingface/lerobot for supporting real robot control via the unified LeRobot interface.
 """
 
+from __future__ import annotations
+
 import time
 from typing import Optional
 
@@ -12,13 +14,29 @@ from mani_skill.agents.base_real_agent import BaseRealAgent
 from mani_skill.utils import common
 from mani_skill.utils.structs.types import Array
 
+_LEROBOT_IMPORT_ERROR: Optional[ImportError] = None
 try:
-    from lerobot.common.cameras.camera import Camera
-    from lerobot.common.motors.motors_bus import MotorNormMode
-    from lerobot.common.robots.robot import Robot
-    from lerobot.common.utils.robot_utils import busy_wait
+    # newer LeRobot releases moved their packages out of `lerobot.common`
+    from lerobot.cameras.camera import Camera
+    from lerobot.motors.motors_bus import MotorNormMode
+    from lerobot.robots.robot import Robot
+
+    try:
+        from lerobot.utils.robot_utils import precise_sleep as busy_wait
+    except ImportError:
+        from lerobot.utils.robot_utils import busy_wait
 except ImportError:
-    pass
+    try:
+        # older LeRobot releases
+        from lerobot.common.cameras.camera import Camera
+        from lerobot.common.motors.motors_bus import MotorNormMode
+        from lerobot.common.robots.robot import Robot
+        from lerobot.common.utils.robot_utils import busy_wait
+    except ImportError as e:
+        _LEROBOT_IMPORT_ERROR = e
+
+# LeRobot renamed the SO-100 follower to the generic "so_follower" (shared with the SO-101)
+SO100_FOLLOWER_NAMES = ("so100_follower", "so_follower")
 
 
 class LeRobotRealAgent(BaseRealAgent):
@@ -34,6 +52,10 @@ class LeRobotRealAgent(BaseRealAgent):
     """
 
     def __init__(self, robot: Robot, use_cached_qpos: bool = True, **kwargs):
+        if _LEROBOT_IMPORT_ERROR is not None:
+            raise ImportError(
+                "LeRobotRealAgent requires LeRobot. Install it with `pip install lerobot`."
+            ) from _LEROBOT_IMPORT_ERROR
         super().__init__(**kwargs)
         self._captured_sensor_data = None
         self.real_robot = robot
@@ -41,7 +63,7 @@ class LeRobotRealAgent(BaseRealAgent):
         self._cached_qpos = None
         self._motor_keys: list[str] = None
 
-        if self.real_robot.name == "so100_follower":
+        if self.real_robot.name in SO100_FOLLOWER_NAMES:
             self.real_robot.bus.motors["gripper"].norm_mode = MotorNormMode.DEGREES
 
     def start(self):
@@ -56,7 +78,7 @@ class LeRobotRealAgent(BaseRealAgent):
         qpos = torch.rad2deg(qpos)
         qpos = {f"{self._motor_keys[i]}.pos": qpos[i] for i in range(len(qpos))}
         # NOTE (stao): It seems the calibration from LeRobot has some offsets in some joints. We fix reading them here to match the expected behavior
-        if self.real_robot.name == "so100_follower":
+        if self.real_robot.name in SO100_FOLLOWER_NAMES:
             qpos["elbow_flex.pos"] = qpos["elbow_flex.pos"] + 6.8
         self.real_robot.send_action(qpos)
 
@@ -111,7 +133,7 @@ class LeRobotRealAgent(BaseRealAgent):
         qpos_deg = self.real_robot.bus.sync_read("Present_Position")
 
         # NOTE (stao): It seems the calibration from LeRobot has some offsets in some joints. We fix reading them here to match the expected behavior
-        if self.real_robot.name == "so100_follower":
+        if self.real_robot.name in SO100_FOLLOWER_NAMES:
             qpos_deg["elbow_flex"] = qpos_deg["elbow_flex"] - 6.8
         if self._motor_keys is None:
             self._motor_keys = list(qpos_deg.keys())
