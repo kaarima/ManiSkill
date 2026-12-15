@@ -41,7 +41,8 @@ class LeRobotRealAgent(BaseRealAgent):
         self._cached_qpos = None
         self._motor_keys: list[str] = None
 
-        if self.real_robot.name == "so100_follower":
+        # the sim models the gripper as a revolute joint centered on 0, so read it in degrees too
+        if self.real_robot.name in ("so100_follower", "koch_follower"):
             self.real_robot.bus.motors["gripper"].norm_mode = MotorNormMode.DEGREES
 
     def start(self):
