@@ -30,18 +30,30 @@ class Koch(BaseAgent):
 
     keyframes = dict(
         rest=Keyframe(
-            qpos=np.array([0, 2.2, 3.017, -0.25, 0, 0.6044]),
+            qpos=np.array([0, 1.1, 1.492, -0.570795, 0, -0.1956]),
             pose=sapien.Pose(q=euler2quat(0, 0, np.pi / 2)),
         ),
         elevated_turn=Keyframe(
-            qpos=np.array([0, 2.2, 2.75, -0.25, -np.pi / 2, 1.0]),
+            qpos=np.array([0, 1.1, 1.225, -0.570795, -np.pi / 2, 0.2]),
             pose=sapien.Pose(q=euler2quat(0, 0, np.pi / 2)),
         ),
+        # the pose LeRobot calibrates to: every joint in the middle of its range
         zero=Keyframe(
             qpos=np.array([0.0] * 6),
             pose=sapien.Pose(q=euler2quat(0, 0, np.pi / 2)),
         ),
     )
+
+    arm_joint_names = [
+        "shoulder_pan",
+        "shoulder_lift",
+        "elbow_flex",
+        "wrist_flex",
+        "wrist_roll",
+    ]
+    gripper_joint_names = [
+        "gripper",
+    ]
 
     def __init__(
         self,
